@@ -81,7 +81,7 @@ def test_every_dialogue_line_findable_and_no_layout_shift(browser, base, ep):
     assert not errors, errors
 
 
-@pytest.mark.parametrize("layout", ["beats", "pages", "log", "zoetrope"])
+@pytest.mark.parametrize("layout", ["beats", "log", "zoetrope"])
 @pytest.mark.parametrize("motion", ["flip", "video"])
 def test_live_video_cap_and_console(browser, base, layout, motion):
     page, errors = open_page(

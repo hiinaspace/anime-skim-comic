@@ -138,7 +138,7 @@ def main():
         ("beats", "focus", "flip"), ("beats", "all", "flip"),
         ("beats", "focus", "video"), ("beats", "all", "video"),
         ("zoetrope", "focus", "flip"), ("zoetrope", "all", "flip"),
-        ("pages", "focus", "flip"), ("log", "focus", "flip"),
+        ("log", "focus", "flip"),
     ]  # fmt: skip
     if len(sys.argv) > 2:
         combos = [c for c in combos if ",".join(c) in sys.argv[2:]]

@@ -9,7 +9,12 @@
 </head>
 <body>
 <header id="bar"></header>
+<div id="notice" hidden>The browser is blocking autoplay for this page: click anywhere (or allow autoplay for this site) to start the clips.</div>
 <main id="app" aria-live="off"></main>
+<aside id="results" tabindex="-1" hidden aria-label="search results">
+  <div id="results-head"></div>
+  <div id="hits" role="listbox"></div>
+</aside>
 <aside id="player" hidden>
   <button id="player-close" type="button" aria-label="Close player (Esc)">&times;</button>
   <video id="player-video" controls playsinline preload="none"></video>

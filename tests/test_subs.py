@@ -77,7 +77,7 @@ def test_pick_stream_rejects_image_only():
         }
     ]
     with pytest.raises(subs.SubtitleError, match="image"):
-        subs.pick_subtitle_stream(streams)
+        subs.english_text_streams(streams)
     streams.append(
         {
             "index": 1,
@@ -87,4 +87,44 @@ def test_pick_stream_rejects_image_only():
         }
     )
     with pytest.raises(subs.SubtitleError):
-        subs.pick_subtitle_stream(streams)
+        subs.english_text_streams(streams)
+
+
+def _sub(i, title, lang="eng", default=0, forced=0, codec="ass"):
+    return {
+        "index": i,
+        "codec_type": "subtitle",
+        "codec_name": codec,
+        "tags": {"language": lang, "title": title},
+        "disposition": {"default": default, "forced": forced},
+    }
+
+
+def test_pick_prefers_most_dialogue_not_first_or_default():
+    streams = [_sub(3, "English_[NF]", default=1), _sub(4, "English_[NF]")]
+    assert subs.pick_subtitle_stream(streams, {3: 9707, 4: 11972})["index"] == 4
+    # without counts the default flag decides
+    assert subs.pick_subtitle_stream(streams)["index"] == 3
+
+
+def test_pick_skips_forced_and_signs_only_tracks():
+    streams = [
+        _sub(2, "English forced", forced=1),
+        _sub(3, "English Signs & Songs"),
+        _sub(4, "English"),
+        _sub(5, "French", lang="fre"),
+    ]
+    # forced/signs tracks would win on raw counts here; they must not
+    assert (
+        subs.pick_subtitle_stream(streams, {2: 99999, 3: 99999, 4: 100})["index"] == 4
+    )
+    # a low-dialogue track in disguise (signs-only, untitled) loses to a full one
+    streams = [_sub(1, ""), _sub(2, "")]
+    assert subs.pick_subtitle_stream(streams, {1: 300, 2: 12000})["index"] == 2
+    # nothing else left: flagged tracks are better than failing
+    assert subs.pick_subtitle_stream([_sub(7, "signs")], {7: 10})["index"] == 7
+
+
+def test_english_streams_excludes_other_languages():
+    streams = [_sub(1, "French", lang="fre"), _sub(2, "English")]
+    assert [s["index"] for s in subs.english_text_streams(streams)] == [2]

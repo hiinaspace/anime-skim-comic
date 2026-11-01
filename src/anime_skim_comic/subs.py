@@ -71,19 +71,30 @@ def probe_streams(video: Path) -> dict:
     return json.loads(out)
 
 
-def pick_subtitle_stream(streams: list[dict]) -> dict:
+def _lang(s: dict) -> str:
+    return (s.get("tags", {}).get("language") or "").lower()
+
+
+def _title(s: dict) -> str:
+    return (s.get("tags", {}).get("title") or "").lower()
+
+
+def is_flagged_aux(s: dict) -> bool:
+    """Forced / signs-and-songs / SDH / commentary tracks, by disposition or title."""
+    t = _title(s)
+    forced = bool(s.get("disposition", {}).get("forced"))
+    return forced or any(
+        w in t for w in ("sign", "song", "forced", "sdh", "commentary")
+    )
+
+
+def english_text_streams(streams: list[dict]) -> list[dict]:
+    """English text subtitle streams, in file order. Raises SubtitleError if none."""
     subs = [s for s in streams if s.get("codec_type") == "subtitle"]
     if not subs:
         raise SubtitleError("no subtitle streams in the file")
-
-    def lang(s: dict) -> str:
-        return (s.get("tags", {}).get("language") or "").lower()
-
-    def title(s: dict) -> str:
-        return (s.get("tags", {}).get("title") or "").lower()
-
-    english = [s for s in subs if lang(s) in ENGLISH] or [
-        s for s in subs if "english" in title(s)
+    english = [s for s in subs if _lang(s) in ENGLISH] or [
+        s for s in subs if "english" in _title(s)
     ]
     pool = english or subs  # no language tags at all: fall back to everything
     text = [s for s in pool if s.get("codec_name") not in IMAGE_CODECS]
@@ -93,36 +104,65 @@ def pick_subtitle_stream(streams: list[dict]) -> dict:
             f"only image subtitles found ({', '.join(names)}); "
             "OCR is not supported, need a text (ASS/SRT) track"
         )
-    if not english and len({lang(s) for s in subs} - {""}) > 0:
+    if not english and len({_lang(s) for s in subs} - {""}) > 0:
         raise SubtitleError(
-            f"no English subtitle track (languages: {sorted({lang(s) for s in subs})})"
+            f"no English subtitle track (languages: {sorted({_lang(s) for s in subs})})"
         )
-
-    def rank(s: dict) -> tuple:
-        t = title(s)
-        bad = any(w in t for w in ("sign", "song", "forced", "sdh", "commentary"))
-        default = bool(s.get("disposition", {}).get("default"))
-        return (bad, not default, s["index"])
-
-    return min(text, key=rank)
+    return text
 
 
-def extract_subtitles(video: Path, stream: dict, dest_dir: Path) -> Path:
-    codec = stream.get("codec_name")
-    ext = "ass" if codec in ("ass", "ssa") else "srt"
-    dest = dest_dir / f"subs.{ext}"
-    if dest.exists():
-        return dest
-    cmd = ["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(video)]
-    cmd += [
-        "-map",
-        f"0:{stream['index']}",
-        "-c:s",
-        "ass" if ext == "ass" else "srt",
-        str(dest),
-    ]
-    subprocess.run(cmd, check=True)
-    return dest
+def pick_subtitle_stream(
+    streams: list[dict], dialogue_chars: dict[int, int] | None = None
+) -> dict:
+    """Choose among English text tracks.
+
+    Tracks flagged forced/signs/songs/SDH are skipped unless nothing else is left.
+    Among the rest, the one with the most dialogue text wins (``dialogue_chars`` maps
+    stream index to the characters of dialogue-classified events). Without counts
+    (single candidate, or none supplied) fall back to default flag then file order.
+    """
+    text = english_text_streams(streams)
+    pool = [s for s in text if not is_flagged_aux(s)] or text
+    if dialogue_chars:
+        best = max(dialogue_chars.get(s["index"], 0) for s in pool)
+        # a track with a fraction of the dialogue is a signs/forced track in disguise
+        pool = [
+            s for s in pool if dialogue_chars.get(s["index"], 0) >= 0.3 * best
+        ] or pool
+        return max(
+            pool,
+            key=lambda s: (dialogue_chars.get(s["index"], 0), -s["index"]),
+        )
+    default = [s for s in pool if s.get("disposition", {}).get("default")]
+    return (default or pool)[0]
+
+
+def sub_ext(stream: dict) -> str:
+    return "ass" if stream.get("codec_name") in ("ass", "ssa") else "srt"
+
+
+def extract_subtitles(
+    video: Path, streams: list[dict], dest_dir: Path
+) -> dict[int, Path]:
+    """Extract text tracks to subs.<stream>.<ext> in one demux pass; cached."""
+    paths = {s["index"]: dest_dir / f"subs.{s['index']}.{sub_ext(s)}" for s in streams}
+    todo = [s for s in streams if not paths[s["index"]].exists()]
+    if todo:
+        cmd = ["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(video)]
+        tmps = []
+        for s in todo:
+            ext = sub_ext(s)
+            tmp = paths[s["index"]].with_name("tmp_" + paths[s["index"]].name)
+            tmps.append((tmp, paths[s["index"]]))
+            cmd += ["-map", f"0:{s['index']}", "-c:s", ext, "-f", ext, str(tmp)]
+        subprocess.run(cmd, check=True)
+        for tmp, dest in tmps:
+            tmp.rename(dest)
+    return paths
+
+
+def dialogue_chars(path: Path) -> int:
+    return sum(len(e.text) for e in load_events(path) if e.kind == "dialogue")
 
 
 # ------------------------------------------------------------------- parsing

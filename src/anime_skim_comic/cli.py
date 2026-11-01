@@ -40,15 +40,60 @@ def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
-def prepare(video: Path, out: Path, cfg: Config, *, with_full: bool = True):
+def choose_subtitles(video: Path, out: Path, streams: list[dict], override: int | None):
+    """Pick the subtitle track; returns (stream, path, report dict). Cached in subs.json."""
+    cand = subs.english_text_streams(streams)
+    paths = subs.extract_subtitles(video, cand, out)
+    chars = {i: subs.dialogue_chars(p) for i, p in paths.items()}
+    if override is not None:
+        stream = next((s for s in cand if s["index"] == override), None)
+        if stream is None:
+            ids = [s["index"] for s in cand]
+            raise subs.SubtitleError(
+                f"--sub-track {override} is not an English text track (candidates: {ids})"
+            )
+        why = "--sub-track override"
+    else:
+        stream = subs.pick_subtitle_stream(streams, chars)
+        flagged = [s["index"] for s in cand if subs.is_flagged_aux(s)]
+        why = (
+            "most dialogue text among English tracks"
+            if len(cand) > 1
+            else "only English text track"
+        )
+        if flagged:
+            why += f" (skipped forced/signs/SDH-titled: {flagged})"
+    report = {
+        "index": stream["index"],
+        "title": stream.get("tags", {}).get("title", ""),
+        "why": why,
+        "candidates": [
+            {
+                "index": s["index"],
+                "title": s.get("tags", {}).get("title", ""),
+                "default": bool(s.get("disposition", {}).get("default")),
+                "forced": bool(s.get("disposition", {}).get("forced")),
+                "dialogue_chars": chars[s["index"]],
+            }
+            for s in cand
+        ],
+    }
+    (out / "subs.json").write_text(json.dumps(report, indent=1))
+    return stream, paths[stream["index"]], report
+
+
+def prepare(video: Path, out: Path, cfg: Config, sub_track: int | None = None):
     """Stages 1-3 (all cached): subtitles, proxy, features."""
     out.mkdir(parents=True, exist_ok=True)
     info = subs.probe_streams(video)
-    stream = subs.pick_subtitle_stream(info["streams"])
-    sub_path = subs.extract_subtitles(video, stream, out)
-    log(
-        f"subtitles: stream {stream['index']} ({stream.get('codec_name')}) -> {sub_path.name}"
-    )
+    stream, sub_path, report = choose_subtitles(video, out, info["streams"], sub_track)
+    for c in report["candidates"]:
+        mark = "->" if c["index"] == stream["index"] else "  "
+        log(
+            f"subtitle track {mark} {c['index']} {c['title']!r} "
+            f"default={c['default']} dialogue_chars={c['dialogue_chars']}"
+        )
+    log(f"subtitles: stream {stream['index']}: {report['why']}")
     full = out / "full.mp4"
     t = time.time()
     if not full.exists():
@@ -59,14 +104,16 @@ def prepare(video: Path, out: Path, cfg: Config, *, with_full: bool = True):
     feat = features.load_or_compute(full, out / "features.npz", cfg.sample_fps)
     events = subs.load_events(sub_path)
     ranges = subs.song_ranges(info.get("chapters", []), events)
-    return info, feat, events, ranges
+    return info, feat, events, ranges, report
 
 
 def cmd_build(args: argparse.Namespace) -> int:
     cfg = config_from(args)
     video, out = Path(args.video), Path(args.output)
     try:
-        info, feat, events, ranges = prepare(video, out, cfg)
+        info, feat, events, ranges, sub_report = prepare(
+            video, out, cfg, args.sub_track
+        )
     except subs.SubtitleError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -76,6 +123,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     ep = ep_mod.build(
         seg, cfg, title=video.stem, src_id=media.source_id(video), duration=feat.duration,
         size=(cfg.full_width, h), chapters=info.get("chapters", []), ranges=ranges,
+        subtitle=sub_report,
     )  # fmt: skip
     (out / "episode.json").write_text(
         json.dumps(ep, ensure_ascii=False, separators=(",", ":"))
@@ -105,6 +153,16 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def subs_path(out: Path) -> Path:
+    meta = out / "subs.json"
+    if meta.exists():
+        idx = json.loads(meta.read_text())["index"]
+        found = sorted(out.glob(f"subs.{idx}.*"))
+        if found:
+            return found[0]
+    return next(out.glob("subs.*"))
+
+
 def cmd_sheet(args: argparse.Namespace) -> int:
     from .debugsheet import contact_sheet
 
@@ -112,7 +170,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
     out = Path(args.dir)
     ep = json.loads((out / "episode.json").read_text())
     feat = features.Features.load(out / "features.npz")
-    events = subs.load_events(next(out.glob("subs.*")))
+    events = subs.load_events(subs_path(out))
     ranges = [(s["start"], s["end"], s["name"]) for s in ep["sections"]]
     seg = segment(feat, events, ranges, cfg)
     contact_sheet(seg, out / "full.mp4", args.start, args.end, Path(args.output))
@@ -127,6 +185,11 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("video")
     b.add_argument("-o", "--output", required=True)
     b.add_argument("--only", choices=["segment"], help="skip media encoding")
+    b.add_argument(
+        "--sub-track",
+        type=int,
+        help="ffprobe stream index of the subtitle track to use",
+    )
     b.add_argument("--jobs", type=int, default=6, help="parallel media encodes")
     add_config_flags(b)
     b.set_defaults(fn=cmd_build)

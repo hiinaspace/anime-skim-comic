@@ -20,6 +20,7 @@ def build(
     size: tuple[int, int],
     chapters: list[dict],
     ranges: list[tuple[float, float, str]],
+    subtitle: dict | None = None,
 ) -> dict:
     shot_beat = {s: i for i, b in enumerate(seg.beats) for s in b.shots}
     beats = []
@@ -70,6 +71,7 @@ def build(
     return {
         "version": 1,
         "title": title,
+        "subtitle": subtitle,
         "duration": round(duration, 3),
         "video": {"src": "full.mp4", "w": size[0], "h": size[1]},
         "motion": {"width": cfg.motion_width, "flip_fps": cfg.flip_fps},

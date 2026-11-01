@@ -25,9 +25,13 @@ dev = [
     "playwright>=1.64.1",
     "pytest>=9.2.0",
     "ruff>=0.17.3",
+    "selenium>=4.52.0",
     "ty>=0.0.95",
 ]
 
 [tool.uv]
 # scenedetect hard-depends on the GUI opencv wheel; we only want the headless one.
 override-dependencies = ["opencv-python; sys_platform == 'never'"]
+
+[tool.ty.environment]
+extra-paths = ["tools"]
