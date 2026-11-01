@@ -157,3 +157,10 @@ different encodes and subtitle structures and report the numbers:
 - `/mnt/pool/transmission/anime/[Erai-raws] Sentai Dai Shikkaku 2nd Season - 01 [1080p DSNP WEB-DL AVC AAC][MultiSub][04D1735D].mkv` (multi-sub)
 
 Fail gracefully rather than guess when tracks don't fit.
+
+## Change after the first visual check
+
+`flow` (`?layout=flow`, the default) wraps beats left to right, with text under the tiles and
+`?tile=<px>` setting the tile width. In dialogue scenes made of distinct camera setups, exchange
+merging barely applies, so `beats` still spent a full-width row per shot. Wrapping gives those
+scenes the density without dropping any shots. In `focus` mode a whole row animates.

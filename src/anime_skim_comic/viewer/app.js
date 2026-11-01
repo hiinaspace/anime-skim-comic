@@ -1,9 +1,9 @@
 "use strict";
 // Anime skim comic viewer. No build step. URL params:
-//   layout=beats|pages|log|zoetrope  play=focus|all|off  motion=flip|video  dir=ltr|rtl
+//   layout=flow|beats|pages|log|zoetrope  tile=<px>  play=focus|all|off  motion=flip|video  dir=ltr|rtl
 const P = new URLSearchParams(location.search);
 const opt = {
-  layout: P.get("layout") || "beats",
+  layout: P.get("layout") || "flow",
   play: P.get("play") || "focus",
   motion: P.get("motion") || "flip",
   dir: P.get("dir") || "ltr",
@@ -138,25 +138,24 @@ function schedule() {
 addEventListener("scroll", schedule, { passive: true });
 addEventListener("resize", schedule);
 
-let focused = null;
+let focused = [];
 function refresh() {
   const mid = innerHeight / 2;
   let desired = [];
   if (opt.play !== "off" && opt.layout !== "zoetrope") {
     const vis = [...visible];
     if (opt.play === "focus") {
-      let best = null, bd = Infinity;
+      // Every unit tied for nearest the centre line animates: in flow that's a whole row.
+      let best = [], bd = Infinity;
       for (const u of vis) {
         const r = u.getBoundingClientRect();
         const d = r.top <= mid && r.bottom >= mid ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid));
-        if (d < bd) { bd = d; best = u; }
+        if (d < bd - 1) { bd = d; best = [u]; } else if (d <= bd + 1) best.push(u);
       }
-      if (best) desired = [...best.querySelectorAll(".tile")];
-      if (focused !== best) {
-        focused?.classList.remove("in-focus");
-        best?.classList.add("in-focus");
-        focused = best;
-      }
+      for (const u of best) desired.push(...u.querySelectorAll(".tile"));
+      for (const u of focused) if (!best.includes(u)) u.classList.remove("in-focus");
+      for (const u of best) u.classList.add("in-focus");
+      focused = best;
     } else {
       for (const u of vis) desired.push(...u.querySelectorAll(".tile"));
     }
@@ -233,6 +232,19 @@ function sectionNode(run, render) {
 
 function renderBeats(app) {
   for (const r of runs(EP.beats)) app.append(sectionNode(r, (bs) => bs.map(beatNode)));
+}
+
+// Same beats as renderBeats, wrapped left to right so a conversation reads as a strip.
+function renderFlow(app) {
+  app.classList.add("flow-app");
+  for (const r of runs(EP.beats)) {
+    const render = (bs) => {
+      const box = el("div", "flow");
+      box.append(...bs.map(beatNode));
+      return [box];
+    };
+    app.append(sectionNode(r, render));
+  }
 }
 
 function renderLog(app) {
@@ -358,7 +370,7 @@ function buildBar() {
     }
     bar.append(g);
   };
-  group("layout", "layout", ["beats", "pages", "log", "zoetrope"]);
+  group("layout", "layout", ["flow", "beats", "pages", "log", "zoetrope"]);
   group("play", "play", ["focus", "all", "off"]);
   group("motion", "motion", ["flip", "video"]);
   if (opt.layout === "pages") group("dir", "dir", ["ltr", "rtl"]);
@@ -372,7 +384,8 @@ async function main() {
   document.title = EP.title;
   buildBar();
   const app = $("#app");
-  ({ beats: renderBeats, pages: renderPages, log: renderLog, zoetrope: renderZoetrope }[opt.layout] || renderBeats)(app);
+  if (P.get("tile")) app.style.setProperty("--flow-tile", `${parseInt(P.get("tile"))}px`);
+  ({ flow: renderFlow, beats: renderBeats, pages: renderPages, log: renderLog, zoetrope: renderZoetrope }[opt.layout] || renderFlow)(app);
   window.__asc = { opt, stats, liveVideos, liveFlips, VIDEO_CAP, ready: true, EP };
   schedule();
 }

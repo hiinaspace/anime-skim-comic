@@ -43,7 +43,7 @@ Every threshold is a flag (`build --help`); defaults live in `config.py`.
 
 ## Viewer
 
-URL parameters: `?layout=beats|pages|log|zoetrope`, `&play=focus|all|off`,
+URL parameters: `?layout=flow|beats|pages|log|zoetrope`, `&play=focus|all|off`,
 `&motion=flip|video`, `&dir=ltr|rtl` (pages). Click a tile or a line to open the
 sticky player on `full.mp4`; Esc closes it. All text is real DOM text, so browser
 find works anywhere; OP/ED are collapsed behind a toggle (and still found by find).

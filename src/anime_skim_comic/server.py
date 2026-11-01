@@ -56,6 +56,9 @@ class RangeHandler(http.server.SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("Accept-Ranges", "bytes")
+        # Viewer files change between builds; hashed media under p/ c/ s/ doesn't.
+        if not self.path.startswith(("/p/", "/c/", "/s/", "/full.mp4")):
+            self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
     def log_message(self, format, *args):  # quiet unless asked

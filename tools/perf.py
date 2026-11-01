@@ -133,6 +133,8 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_address[1]}/"
     combos = [
+        ("flow", "focus", "flip"), ("flow", "all", "flip"),
+        ("flow", "focus", "video"), ("flow", "all", "video"),
         ("beats", "focus", "flip"), ("beats", "all", "flip"),
         ("beats", "focus", "video"), ("beats", "all", "video"),
         ("zoetrope", "focus", "flip"), ("zoetrope", "all", "flip"),

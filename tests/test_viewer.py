@@ -63,7 +63,7 @@ def test_invariants_in_episode_json(ep):
 
 
 def test_every_dialogue_line_findable_and_no_layout_shift(browser, base, ep):
-    page, errors = open_page(browser, base, "?layout=beats")
+    page, errors = open_page(browser, base, "?layout=flow")
     missing = []
     lines = [e for e in ep["events"] if e["kind"] == "dialogue"]
     for e in lines:
@@ -107,7 +107,7 @@ def test_off_has_no_motion(browser, base):
 
 
 def test_player_opens_and_escape_closes(browser, base):
-    page, _ = open_page(browser, base, "?layout=beats")
+    page, _ = open_page(browser, base, "?layout=flow")
     page.click(".tile >> nth=1")
     assert page.is_visible("#player")
     page.keyboard.press("Escape")

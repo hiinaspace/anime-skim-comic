@@ -77,3 +77,20 @@ if the page is ever served over a slow link. How representative: the relative or
 (zoetrope much worse than both; flip steadier than video) is likely to carry over to a
 GPU-composited desktop Chrome, but the absolute frame times do not, and the visual smoothness of
 the sprite animation (6 fps steps) is a judgement for a real browser.
+
+## Addendum: `flow` layout (default), same method and caveats
+
+Added after the visual check showed `beats` still spent a full-width row per shot in
+dialogue scenes. `flow` wraps the same beats left to right: 26,000 px against 52,700 px for `beats`
+at 1400 wide. Scrolling covers tiles about twice as fast, which explains the higher CPU.
+
+| layout | play | motion | frame p50 / p95 / max (ms) | renderer CPU % | RSS peak MB | payload MB | peak live video / flip |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| flow | focus | flip | 16.7 / 16.7 / 50 | 52 | 1029 | 18.5 | 0 / 7 |
+| flow | all | flip | 16.7 / 16.8 / 16.8 | 57 | 1067 | 18.1 | 0 / 26 |
+| flow | focus | video | 16.7 / 33.4 / 50.1 | 56 | 768 | 10.5 | 7 / 0 |
+| flow | all | video | 33.3 / 33.4 / 33.5 | 42 | 749 | 7.9 | 8 / 0 |
+| zoetrope (control) | all | - | 33.3 / 66.6 / 66.7 | 224 | 1851 | 58.5 in 7 s | - |
+
+`flow` + `flip` keeps its frame times with everything in view animating and with no live
+decoders, so `play=all` is viable with that backend.
