@@ -15,8 +15,8 @@ class Config:
     exchange_max_angles: int = 3
     max_beat_s: float = 45.0  # exchanges longer than this are split at a shot boundary
     # novelty split (too few cuts)
-    novelty_dist: float = 0.17  # distance from tile anchor that starts a new tile
-    novelty_min_s: float = 1.5  # minimum spacing between novelty tiles in one shot
+    novelty_dist: float = 0.25  # distance from tile anchor that starts a new tile
+    novelty_min_s: float = 2.0  # minimum spacing between novelty tiles in one shot
     novelty_tail_s: float = 0.75  # a novelty tile needs at least this much material
     # montage
     montage_shot_s: float = 1.0  # shots shorter than this are montage candidates
@@ -36,7 +36,7 @@ class Config:
     poster_width: int = 480
     motion_width: int = 320
     flip_fps: float = 6.0
-    sheet_quality: int = 60
+    sheet_quality: int = 45
     full_width: int = 854
     full_crf: int = 28
     clip_crf: int = 30
