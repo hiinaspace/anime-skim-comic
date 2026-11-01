@@ -35,3 +35,6 @@ override-dependencies = ["opencv-python; sys_platform == 'never'"]
 
 [tool.ty.environment]
 extra-paths = ["tools"]
+
+[tool.pytest.ini_options]
+pythonpath = ["tools"]

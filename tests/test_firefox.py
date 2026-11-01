@@ -7,17 +7,16 @@ counter advanced, not that play() resolved.
 """
 
 import os
-import sys
 import threading
 import time
 from pathlib import Path
 
+import ffx
 import pytest
+from selenium.webdriver.common.action_chains import ActionChains
+from selenium.webdriver.common.keys import Keys
 
 from anime_skim_comic.server import make_server
-
-sys.path.insert(0, str(Path(__file__).parent.parent / "tools"))
-import ffx
 
 OUT = Path(os.environ.get("ASC_OUT", Path(__file__).parent.parent / "out" / "knk01"))
 b, g = ffx.firefox_paths()
@@ -25,9 +24,6 @@ pytestmark = pytest.mark.skipif(
     not (OUT / "episode.json").exists() or not (b and g and os.path.exists(b)),
     reason="no built episode or no Firefox/geckodriver",
 )
-selenium = pytest.importorskip("selenium")
-from selenium.webdriver.common.action_chains import ActionChains  # noqa: E402
-from selenium.webdriver.common.keys import Keys  # noqa: E402
 
 
 @pytest.fixture(scope="module")
