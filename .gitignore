@@ -1,0 +1,9 @@
+out/
+.venv/
+__pycache__/
+*.mkv
+*.mp4
+*.webp
+*.webm
+.ruff_cache/
+.pytest_cache/

@@ -1,0 +1,33 @@
+[project]
+name = "anime-skim-comic"
+version = "0.1.0"
+description = "Turn an anime episode into a skimmable comic-like page of beats and looping tiles"
+readme = "README.md"
+authors = [
+    { name = "Hiina", email = "hiina@hiina.space" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.4",
+    "opencv-python-headless>=5.0.0.93",
+    "scenedetect>=0.7.2",
+]
+
+[project.scripts]
+anime-skim-comic = "anime_skim_comic:main"
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "playwright>=1.64.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.3",
+    "ty>=0.0.95",
+]
+
+[tool.uv]
+# scenedetect hard-depends on the GUI opencv wheel; we only want the headless one.
+override-dependencies = ["opencv-python; sys_platform == 'never'"]
