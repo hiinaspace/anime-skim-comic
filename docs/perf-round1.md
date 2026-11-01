@@ -94,3 +94,9 @@ at 1400 wide. Scrolling covers tiles about twice as fast, which explains the hig
 
 `flow` + `flip` keeps its frame times with everything in view animating and with no live
 decoders, so `play=all` is viable with that backend.
+
+## Note after round 2
+
+`pages` no longer exists, so its rows above are history. The bake-off was not re-run in full after
+round 2's playback changes. `flow`/`focus`/`video` (now the default) re-measured the same in headless Chrome:
+16.7 / 33.4 / 50.1 ms, 50% renderer CPU, 765 MB RSS. No Firefox performance numbers exist.
