@@ -17,7 +17,12 @@ clear message.
 uv sync
 uv run anime-skim-comic build "/path/to/episode.mkv" -o out/myslug
 uv run anime-skim-comic serve out/myslug        # http://127.0.0.1:8000/
+uv run anime-skim-comic serve out               # several episodes: index page, each under /<slug>/
 ```
+
+Subtitle track: among English text tracks, forced/signs/SDH-titled ones are skipped and the
+one with the most dialogue wins (`subs.json` records the choice and the candidates).
+Override with `build --sub-track <ffprobe stream index>`.
 
 `build` is incremental. Stages and caches, all inside the output directory:
 
@@ -44,7 +49,9 @@ Every threshold is a flag (`build --help`); defaults live in `config.py`.
 ## Viewer
 
 URL parameters: `?layout=flow|beats|log|zoetrope`, `&play=focus|all|hover|off`,
-`&motion=video|flip`, `&q=<search>`. Click a tile or a line to open the
+`&motion=video|flip`, `&q=<search>`. `/` focuses the search bar (Ctrl+F is left to the
+browser); results show in a side panel, hover plays, Enter/click/Up/Down jump the main view.
+Browser tests: `tests/test_firefox.py` (Selenium + the snap Firefox, see `tools/ffx.py`). Click a tile or a line to open the
 sticky player on `full.mp4`; Esc closes it. All text is real DOM text, so browser
 find works anywhere; OP/ED are collapsed behind a toggle (and still found by find).
 
