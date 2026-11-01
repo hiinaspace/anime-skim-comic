@@ -1,1 +1,19 @@
 <!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anime skim comic</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar"></header>
+<main id="app" aria-live="off"></main>
+<aside id="player" hidden>
+  <button id="player-close" type="button" aria-label="Close player (Esc)">&times;</button>
+  <video id="player-video" controls playsinline preload="none"></video>
+</aside>
+<script src="app.js"></script>
+</body>
+</html>

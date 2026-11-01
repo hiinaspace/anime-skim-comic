@@ -36,6 +36,7 @@ class Config:
     poster_width: int = 480
     motion_width: int = 320
     flip_fps: float = 6.0
+    sheet_quality: int = 60
     full_width: int = 854
     full_crf: int = 28
     clip_crf: int = 30

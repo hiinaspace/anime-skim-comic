@@ -6,6 +6,7 @@ import http.server
 import os
 import re
 import socketserver
+import sys
 from functools import partial
 from pathlib import Path
 
@@ -36,7 +37,6 @@ class RangeHandler(http.server.SimpleHTTPRequestHandler):
         f.seek(start)
         self.send_response(206)
         self.send_header("Content-Type", self.guess_type(path))
-        self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.send_header("Content-Length", str(end - start + 1))
         self.end_headers()
@@ -66,6 +66,10 @@ class RangeHandler(http.server.SimpleHTTPRequestHandler):
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            super().handle_error(request, client_address)
 
 
 def make_server(directory: Path, host: str = "127.0.0.1", port: int = 8000) -> Server:
