@@ -77,3 +77,25 @@ contain source frames.
 Clean KnK 01 build: 4 min 34 s, 100 MB in `out/`. OP/ED collapsing needs chapters named
 OP/ED/Opening/Ending or karaoke/OP-ED styled subtitle events; neither Sanda nor Sentai
 has them, so those get no collapsing.
+
+## Hosting a page statically
+
+`serve` is only for local use. To put an episode on any static web server:
+
+```
+uv run anime-skim-comic export out/knk01 /path/to/webroot/knk01
+```
+
+This copies the viewer, `episode.json`, `full.mp4` and only the media `episode.json` references,
+so no features, subtitle sources or orphaned tiles. Viewer files get content-hash query strings
+so a caching proxy can't pair an old `app.js` with a new `episode.json`, and the page carries a
+robots `noindex` tag (`--allow-index` omits it). Re-running it copies only what changed and prunes
+media the episode no longer uses. The server must support HTTP Range requests for `full.mp4`
+seeking; nginx does by default.
+
+## Hover sound
+
+The `hover sound` button (or `m`) plays the hovered tile's audio, looped with its clip. It uses one
+`<audio>` on `full.mp4` that follows the clip's position, so no extra media is built. The toggle
+works in place, because the click is the gesture browsers require before playing audio; a page
+opened with `?sound=on` plays sound after the first click.

@@ -307,3 +307,23 @@ def test_jump_into_collapsed_op_opens_it(ff, base):
     )
     time.sleep(0.5)
     assert not ff.execute_script("return document.querySelector('.songwrap').hidden")
+
+
+def test_hover_sound_follows_the_hovered_clip_and_wraps_with_it(ff, base):
+    load(ff, base, "?layout=flow&play=hover")
+    ff.find_element("id", "sound").click()  # the click is the gesture that allows audio
+    assert "sound=on" in ff.current_url
+    tile = ff.find_elements("css selector", ".tile")[1]
+    ActionChains(ff).move_to_element(tile).perform()
+    assert wait_playing(ff, 1) is not None
+    samples = []
+    for _ in range(14):
+        samples.append(ff.execute_script("return window.__asc.sound()"))
+        time.sleep(0.4)
+    live = [s for s in samples if s["clock"] is not None]
+    assert live and not any(s["paused"] for s in samples)
+    # audio stays within a quarter second of the clip's own position
+    assert all(abs(s["t"] - s["clock"]) < 0.25 for s in live), live
+    park(ff)
+    time.sleep(0.3)
+    assert ff.execute_script("return window.__asc.sound()")["paused"]

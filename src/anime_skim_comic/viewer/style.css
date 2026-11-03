@@ -12,7 +12,7 @@ a { color: inherit; }
 #bar .grp b { color: var(--dim); font-weight: 500; }
 #bar a, #bar button { padding: 0.1rem 0.5rem; border: 1px solid var(--line); border-radius: 4px;
   text-decoration: none; background: none; color: inherit; font: inherit; cursor: pointer; }
-#bar a.on { background: var(--accent); color: #111; border-color: var(--accent); }
+#bar a.on, #bar button.on { background: var(--accent); color: #111; border-color: var(--accent); }
 #app { padding: 0.8rem; max-width: 1400px; margin: 0 auto; }
 
 /* tiles */

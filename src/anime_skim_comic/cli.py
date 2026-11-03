@@ -1,4 +1,4 @@
-"""Command line: build, serve, contact-sheet."""
+"""Command line: build, serve, export, contact-sheet."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from pathlib import Path
 from . import episode as ep_mod
 from . import features, media, subs
 from .config import Config
+from .export import export
 from .segment import segment
 from .server import serve
 from .summary import summarize
@@ -153,6 +154,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export(args: argparse.Namespace) -> int:
+    res = export(Path(args.dir), Path(args.dest), noindex=not args.allow_index)
+    log(f"export: {res}")
+    return 0
+
+
 def subs_path(out: Path) -> Path:
     meta = out / "subs.json"
     if meta.exists():
@@ -198,6 +205,16 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8000)
     s.set_defaults(fn=cmd_serve)
+    x = sub.add_parser(
+        "export",
+        help="copy a built episode to a static directory any web server can host",
+    )
+    x.add_argument("dir")
+    x.add_argument("dest")
+    x.add_argument(
+        "--allow-index", action="store_true", help="omit the robots noindex meta tag"
+    )
+    x.set_defaults(fn=cmd_export)
     c = sub.add_parser(
         "sheet", help="debug contact sheet of beats from cached features"
     )

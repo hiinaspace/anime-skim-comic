@@ -1,6 +1,6 @@
 "use strict";
 // Anime skim comic viewer. No build step. URL params:
-//   layout=flow|beats|log|zoetrope  tile=<px>  play=focus|all|hover|off  motion=video|flip  q=<search>
+//   layout=flow|beats|log|zoetrope  tile=<px>  play=focus|all|hover|off  motion=video|flip  sound=on  q=<search>
 // Jumps write #e<event id> so a position can be linked; #b<beat>, #s<shot>, #z<cell> also work.
 const P = new URLSearchParams(location.search);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -8,6 +8,7 @@ const opt = {
   layout: P.get("layout") || "flow",
   play: P.get("play") || (reducedMotion ? "hover" : "focus"),
   motion: P.get("motion") || "video",
+  sound: P.get("sound") === "on",
 };
 const VIDEO_CAP = 8; // hard cap on live motion <video> elements
 const TICK_MS = 500; // refresh + watchdog cadence, independent of scroll/intersection events
@@ -37,6 +38,7 @@ const playerBox = $("#player");
 const playerVideo = $("#player-video");
 function openPlayer(t) {
   playerBox.hidden = false;
+  setHoverSound(null);
   playerVideo.preload = "auto";
   const seek = () => {
     playerVideo.currentTime = Math.max(0, t - 0.2);
@@ -47,6 +49,63 @@ function openPlayer(t) {
     playerVideo.addEventListener("loadedmetadata", seek, { once: true });
   } else seek();
 }
+// -------------------------------------------------------------- hover sound
+// With sound on, the hovered tile's audio plays from the full episode file on one shared <audio>,
+// kept in step with the tile's silent loop: it follows the clip's position, so each time the clip
+// wraps the audio wraps with it. An <audio> on the mp4 decodes only the audio track.
+const hoverAudio = new Audio();
+hoverAudio.preload = "none";
+const snd = { fig: null, timer: 0 }; // an interval, not rAF: rAF stalls in hidden or occluded windows
+function tileClock(fig) {
+  // episode time the hovered tile is showing right now
+  const t = fig._tile, m = fig._m;
+  if (m && m.tagName === "VIDEO" && m.readyState >= 2) return t.zoe ? m.currentTime : t.start + m.currentTime;
+  return null;
+}
+function soundStep() {
+  const fig = snd.fig;
+  if (!fig) return;
+  const t = fig._tile;
+  const want = tileClock(fig);
+  if (want !== null) {
+    if (Math.abs(hoverAudio.currentTime - want) > 0.2) hoverAudio.currentTime = want;
+  } else if (hoverAudio.currentTime >= t.end || hoverAudio.currentTime < t.start - 0.5) {
+    hoverAudio.currentTime = t.start; // flip motion, or video not ready: loop the audio on its own
+  }
+}
+function setHoverSound(fig) {
+  if (!opt.sound || !playerBox.hidden) fig = null;
+  if (fig === snd.fig) return;
+  snd.fig = fig;
+  if (!fig) {
+    hoverAudio.pause();
+    clearInterval(snd.timer);
+    snd.timer = 0;
+    return;
+  }
+  if (!hoverAudio.getAttribute("src")) hoverAudio.src = EP.video.src;
+  hoverAudio.currentTime = tileClock(fig) ?? fig._tile.start;
+  const p = hoverAudio.play();
+  if (p && p.catch)
+    p.catch((e) => {
+      if (e.name === "NotAllowedError") setBlocked(true);
+    });
+  if (!snd.timer) snd.timer = setInterval(soundStep, 50);
+}
+function toggleSound() {
+  opt.sound = !opt.sound;
+  const b = $("#sound");
+  b.classList.toggle("on", opt.sound);
+  b.setAttribute("aria-pressed", String(opt.sound));
+  // in-place, without a reload: the click is the user gesture that lets audio play
+  const u = new URL(location.href);
+  if (opt.sound) u.searchParams.set("sound", "on");
+  else u.searchParams.delete("sound");
+  history.replaceState(null, "", u);
+  updateBarLinks();
+  setHoverSound(opt.sound ? ptr.tile : null);
+}
+
 function closePlayer() {
   playerVideo.pause();
   playerVideo.removeAttribute("src");
@@ -303,6 +362,7 @@ function refresh() {
   for (const f of document.querySelectorAll(".tile")) if (f._m && !want.has(f)) detachMotion(f);
   for (const f of desired) attachMotion(f);
   if (opt.motion === "video") for (const f of desired) if (f._m) watchdog(f);
+  setHoverSound(hov);
 }
 setInterval(refresh, TICK_MS);
 
@@ -326,6 +386,7 @@ const retryAll = () => {
     v._st.tries = 0;
     kick(v);
   }
+  if (snd.fig && hoverAudio.paused) hoverAudio.play().catch(() => {});
 };
 addEventListener("pointerdown", retryAll);
 addEventListener("keydown", retryAll);
@@ -682,6 +743,15 @@ function buildBar() {
   group("layout", "layout", ["flow", "beats", "log", "zoetrope"]);
   group("play", "play", ["focus", "all", "hover", "off"]);
   group("motion", "motion", ["video", "flip"]);
+  const sg = el("span", "grp");
+  const sb = el("button", opt.sound ? "on" : "", "hover sound");
+  sb.id = "sound";
+  sb.type = "button";
+  sb.title = "play the hovered clip's audio, looped with it (m)";
+  sb.setAttribute("aria-pressed", String(opt.sound));
+  sb.addEventListener("click", toggleSound);
+  sg.append(sb);
+  bar.append(sg);
   const form = el("form", "grp search");
   form.setAttribute("role", "search");
   const q = el("input");
@@ -705,7 +775,8 @@ function buildBar() {
   addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return; // never touch Ctrl+F and friends
     const typing = e.target instanceof HTMLElement && (e.target.matches("input, textarea, select") || e.target.isContentEditable);
-    if (e.key === "/" && !typing) {
+    if (e.key === "m" && !typing) toggleSound();
+    else if (e.key === "/" && !typing) {
       e.preventDefault();
       lastFocusEl = document.activeElement;
       q.focus();
@@ -737,6 +808,7 @@ async function main() {
   window.__asc = {
     opt, stats, liveVideos, liveFlips, VIDEO_CAP, ready: true, EP, S, refresh, jumpToEvent, runSearch,
     hovered: () => ptr.tile,
+    sound: () => ({ tile: snd.fig?._tile?.start ?? null, t: hoverAudio.currentTime, paused: hoverAudio.paused, clock: snd.fig ? tileClock(snd.fig) : null }),
   };
   updateBarLinks();
   if (P.get("q")) {
