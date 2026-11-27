@@ -99,3 +99,7 @@ The `hover sound` button (or `m`) plays the hovered tile's audio, looped with it
 `<audio>` on `full.mp4` that follows the clip's position, so no extra media is built. The toggle
 works in place, because the click is the gesture browsers require before playing audio; a page
 opened with `?sound=on` plays sound after the first click.
+
+## Licence
+
+Released into the public domain under the Unlicense; see `UNLICENSE`. It covers this code only, not any episode you run it on.

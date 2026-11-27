@@ -104,7 +104,7 @@ Static HTML, CSS and vanilla JS. No build step. Toggles via URL parameters, as i
     `?dir=rtl` flips it. Plain captions only, no balloons.
   - `log`: rebuild of the 2022 version: one row per raw shot, loop beside subtitles.
     The baseline.
-  - `zoetrope`: the old `/mnt/www/zoetrope/view.js` mechanism on `full.mp4` with a subtitle
+  - `zoetrope`: the old zoetrope viewer's `view.js` mechanism on `full.mp4` with a subtitle
     strip under each tile. The control, including its performance.
 - `?play=focus|all|off`: `focus` (default) animates only the beat nearest the viewport
   centre, everything else shows posters. `all` animates everything in view. `off` is stills.
@@ -153,8 +153,8 @@ label them as such.
 Besides KnK 01, run at least the segmentation and page stages on two other sources with
 different encodes and subtitle structures and report the numbers:
 
-- `/mnt/pool/transmission/anime/[EMBER] Sanda - 03.mkv` (HEVC)
-- `/mnt/pool/transmission/anime/[Erai-raws] Sentai Dai Shikkaku 2nd Season - 01 [1080p DSNP WEB-DL AVC AAC][MultiSub][04D1735D].mkv` (multi-sub)
+- Sanda 03 (HEVC)
+- Sentai Dai Shikkaku 2nd Season 01 (AVC web release, multiple subtitle tracks)
 
 Fail gracefully rather than guess when tracks don't fit.
 
