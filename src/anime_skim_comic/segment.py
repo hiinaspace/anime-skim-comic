@@ -27,6 +27,7 @@ class Shot:
     sig: np.ndarray  # median thumbnail
     angle: int = -1
     section: str = "main"
+    poster: float = 0.0  # still time for the shot log, set by segment()
 
     @property
     def dur(self) -> float:
@@ -42,10 +43,7 @@ class Tile:
     shots: list[int] = field(default_factory=list)  # covered shot ids, first = origin
     size: str = "m"
     origin: str = "angle"  # angle | novelty | song
-
-    @property
-    def poster(self) -> float:
-        return round(self.start + (self.end - self.start) / 2, 3)
+    poster: float = 0.0  # still time, set by segment()
 
 
 @dataclass
@@ -380,6 +378,53 @@ def _tile_song(beat: Beat, shots: list[Shot], thumbs: np.ndarray, cfg: Config) -
     beat.tiles = [t for t in tiles if t.shots] or tiles[:1]
 
 
+# --------------------------------------------------------------- posters
+
+
+def frame_levels(thumbs: np.ndarray) -> np.ndarray:
+    """How bright the brightest part of each frame is, 0..1.
+
+    A fade darkens the highlights along with everything else, while a night scene
+    keeps some, so a high percentile separates the two where the mean does not. The
+    plain channel average is used because luma would count blue night art as black.
+    """
+    return np.percentile(thumbs.mean(axis=-1).reshape(len(thumbs), -1), 98, axis=1)
+
+
+def pick_poster(
+    start: float, end: float, levels: np.ndarray, fps: float, cfg: Config
+) -> float:
+    """Midpoint of the range, or the nearest lit moment in it if that is near-black."""
+    mid = start + (end - start) / 2
+    at_mid = min(int(mid * fps + 1e-6), len(levels) - 1)
+    if levels[at_mid] >= cfg.poster_black_level:
+        return round(mid, 3)
+    # ffmpeg's fps filter fills sample i with the last source frame before
+    # (i + 0.5) / fps, so a sample closer to the end than that may show the next shot.
+    times = np.arange(len(levels)) / fps
+    inside = (times >= start) & (times + 0.5 / fps <= end + 1e-6)
+    lit = inside & (levels >= cfg.poster_lit_level)
+    if not lit.any():
+        return round(mid, 3)
+    # Skip the murky part of a fade: ask for half the brightness this range usually
+    # has when lit. The median keeps a single flash from setting the bar.
+    good = np.flatnonzero(lit & (levels >= np.median(levels[lit]) / 2))
+    best = min(good, key=lambda i: (abs(times[i] - mid), -levels[i]))
+    return round(float(times[best]), 3)
+
+
+def set_posters(
+    shots: list[Shot], beats: list[Beat], thumbs: np.ndarray, fps: float, cfg: Config
+) -> None:
+    levels = frame_levels(thumbs)
+    for s in shots:
+        end = min(s.end, s.start + cfg.tile_max_s)
+        s.poster = pick_poster(s.start, end, levels, fps, cfg)
+    for b in beats:
+        for t in b.tiles:
+            t.poster = pick_poster(t.start, t.end, levels, fps, cfg)
+
+
 # ------------------------------------------------------------- assembly
 
 
@@ -430,6 +475,7 @@ def segment(
         tile_beat(b, shots, thumbs, cfg)
         b.start = shots[b.shots[0]].start
         b.end = shots[b.shots[-1]].end
+    set_posters(shots, beats, thumbs, feat.fps, cfg)
     for k in ("dialogue", "sign", "song"):
         assign_events(beats, shots, events, k)
     stats = {"initial_beats": n_initial, "dialogue_merges": n_initial - len(beats)}

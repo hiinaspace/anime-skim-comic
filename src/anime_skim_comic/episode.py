@@ -55,7 +55,6 @@ def build(
     shots = []
     for s in seg.shots:
         end = min(s.end, s.start + cfg.tile_max_s)
-        poster = round(s.start + (end - s.start) / 2, 3)
         shots.append(
             {
                 "id": s.id,
@@ -64,8 +63,8 @@ def build(
                 "angle": s.angle,
                 "beat": shot_beat[s.id],
                 "clip_end": round(end, 3),
-                "poster_t": poster,
-                **media.tile_urls(s.start, end, poster, src_id, cfg),
+                "poster_t": s.poster,
+                **media.tile_urls(s.start, end, s.poster, src_id, cfg),
             }
         )
     return {

@@ -32,6 +32,9 @@ class Config:
     tile_max_s: float = 3.0  # what a tile animates
     tile_big_s: float = 3.0  # a novel shot at least this long gets a large tile
     song_tiles: int = 4  # tiles for a collapsed OP/ED section
+    # posters: levels are the 98th percentile cell brightness of a feature frame (0..1)
+    poster_black_level: float = 0.08  # a midpoint darker than this is in a fade
+    poster_lit_level: float = 0.16  # its replacement must be at least this bright
     # media
     poster_width: int = 480
     motion_width: int = 320
